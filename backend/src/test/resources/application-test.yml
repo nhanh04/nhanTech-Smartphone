@@ -19,6 +19,8 @@ management:
 app:
   mail:
     enabled: false
+  seed:
+    catalog-enabled: false
   rate-limit:
     login-max-attempts: 5
     login-window-seconds: 300

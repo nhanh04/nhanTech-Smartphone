@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiRequest, clearAuthSession, getStoredTokens, saveAuthSession } from '../lib/api';
-import type { AuthTokenResponse, UserProfile } from '../types/auth';
+import { apiRequest } from '../lib/api';
+import type { AuthSessionResponse, UserProfile } from '../types/auth';
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -16,30 +16,14 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    const raw = localStorage.getItem('nhantech_user');
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw) as UserProfile;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshProfile = useCallback(async () => {
-    const { accessToken } = getStoredTokens();
-    if (!accessToken) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
     try {
       const res = await apiRequest<UserProfile>('/api/v1/auth/me');
       setUser(res.data);
-      localStorage.setItem('nhantech_user', JSON.stringify(res.data));
     } catch {
-      clearAuthSession();
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -51,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshProfile]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const res = await apiRequest<AuthTokenResponse>(
+    const res = await apiRequest<AuthSessionResponse>(
       '/api/v1/auth/login',
       {
         method: 'POST',
@@ -59,22 +43,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       false
     );
-    saveAuthSession(res.data);
     setUser(res.data.user);
     return res.data.user;
   }, []);
 
   const logout = useCallback(async () => {
-    const { refreshToken } = getStoredTokens();
     try {
       await apiRequest<void>('/api/v1/auth/logout', {
         method: 'POST',
-        body: JSON.stringify({ refreshToken }),
       });
     } catch {
-      // Bỏ qua lỗi mạng khi dọn phiên cục bộ
+      // Bỏ qua lỗi mạng khi dọn trạng thái phiên cục bộ
     } finally {
-      clearAuthSession();
       setUser(null);
     }
   }, []);

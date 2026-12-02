@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 
 /**
  * Public request/response contracts for Authentication endpoints.
@@ -68,17 +69,6 @@ public final class AuthDtos {
     ) {
     }
 
-    public record RefreshTokenRequest(
-        @NotBlank(message = "Refresh token không được để trống")
-        String refreshToken
-    ) {
-    }
-
-    public record LogoutRequest(
-        String refreshToken
-    ) {
-    }
-
     public record ResetPasswordRequest(
         @NotBlank(message = "Email không được để trống")
         @Email(message = "Email không đúng định dạng")
@@ -94,13 +84,15 @@ public final class AuthDtos {
     ) {
     }
 
-    public record AuthTokenResponse(
-        String tokenType,
-        String accessToken,
-        long accessExpiresInSeconds,
-        String refreshToken,
-        long refreshExpiresInSeconds,
-        UserProfileDto user
+    public record AuthSessionResponse(
+        UserProfileDto user,
+        Instant expiresAt
+    ) {
+    }
+
+    public record LoginSessionResult(
+        AuthSessionResponse session,
+        String setCookieHeader
     ) {
     }
 }

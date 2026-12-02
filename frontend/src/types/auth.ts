@@ -38,13 +38,9 @@ export interface UserProfile {
   createdAt: string;
 }
 
-export interface AuthTokenResponse {
-  tokenType: string;
-  accessToken: string;
-  accessExpiresInSeconds: number;
-  refreshToken: string;
-  refreshExpiresInSeconds: number;
+export interface AuthSessionResponse {
   user: UserProfile;
+  expiresAt: string;
 }
 
 export interface RegisterResponse {

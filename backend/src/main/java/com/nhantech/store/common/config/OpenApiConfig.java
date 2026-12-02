@@ -16,7 +16,7 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI nhantechOpenApi() {
-        final String schemeName = "bearerAuth";
+        final String schemeName = "cookieAuth";
         return new OpenAPI()
             .info(new Info()
                 .title("nhanTech (SmartTech AI Store) API")
@@ -25,9 +25,8 @@ public class OpenApiConfig {
             .addSecurityItem(new SecurityRequirement().addList(schemeName))
             .components(new Components()
                 .addSecuritySchemes(schemeName, new SecurityScheme()
-                    .name(schemeName)
-                    .type(SecurityScheme.Type.HTTP)
-                    .scheme("bearer")
-                    .bearerFormat("JWT")));
+                    .name("NHANTECH_SESSION")
+                    .type(SecurityScheme.Type.APIKEY)
+                    .in(SecurityScheme.In.COOKIE)));
     }
 }

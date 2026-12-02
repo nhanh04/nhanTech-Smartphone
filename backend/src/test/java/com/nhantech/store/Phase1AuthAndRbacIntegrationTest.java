@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -28,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
@@ -46,6 +48,7 @@ import org.springframework.test.web.servlet.MvcResult;
 })
 class Phase1AuthAndRbacIntegrationTest {
 
+    private static final String SESSION_COOKIE_NAME = "NHANTECH_SESSION";
     private static final Pattern OTP_PATTERN = Pattern.compile(">\\s*(\\d{6})\\s*<");
 
     @Autowired
@@ -65,7 +68,7 @@ class Phase1AuthAndRbacIntegrationTest {
     }
 
     @Test
-    void registerVerifyEmailDuplicateAndLoginLogoutFlow_TC01_TC02() throws Exception {
+    void registerVerifyEmailDuplicateAndSessionLoginLogoutFlow_TC01_TC02() throws Exception {
         String email = "khach1@nhantech.vn";
         String password = "Password123!";
 
@@ -134,52 +137,39 @@ class Phase1AuthAndRbacIntegrationTest {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
 
-        // Valid login issues tokens
-        JsonNode loginData = loginAndGetData(email, password);
-        String accessToken = loginData.get("accessToken").asText();
-        String refreshToken = loginData.get("refreshToken").asText();
-        assertThat(accessToken).isNotBlank();
-        assertThat(refreshToken).isNotBlank();
+        // Valid login issues HTTP-only session cookie
+        LoginResult loginResult = loginAndGetSession(email, password);
+        assertThat(loginResult.sessionCookie().getValue()).isNotBlank();
+        assertThat(loginResult.setCookieHeader()).contains("HttpOnly");
 
-        // Access /me works
+        // Access /me works with session cookie
         mockMvc.perform(get("/api/v1/auth/me")
-                .header("Authorization", "Bearer " + accessToken))
+                .cookie(loginResult.sessionCookie()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.email").value(email));
 
-        // Refresh rotates token
-        MvcResult refreshRes = mockMvc.perform(post("/api/v1/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
+        // Logout revokes DB session and clears cookie
+        MvcResult logoutRes = mockMvc.perform(post("/api/v1/auth/logout")
+                .cookie(loginResult.sessionCookie()))
             .andExpect(status().isOk())
             .andReturn();
-        String rotatedRefresh = objectMapper.readTree(refreshRes.getResponse().getContentAsString())
-            .get("data").get("refreshToken").asText();
+        assertThat(logoutRes.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
 
-        // Logout revokes refresh token
-        mockMvc.perform(post("/api/v1/auth/logout")
-                .header("Authorization", "Bearer " + accessToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("refreshToken", rotatedRefresh))))
-            .andExpect(status().isOk());
-
-        // Using revoked refresh token fails
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("refreshToken", rotatedRefresh))))
+        // Using revoked session cookie fails
+        mockMvc.perform(get("/api/v1/auth/me")
+                .cookie(loginResult.sessionCookie()))
             .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+            .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     @Test
-    void forgotAndResetPasswordSingleUseOtp_UC03() throws Exception {
+    void forgotAndResetPasswordSingleUseOtpRevokesSessions_UC03() throws Exception {
         String email = "resetuser@nhantech.vn";
         String oldPass = "OldPass123!";
         String newPass = "NewPass456!";
         registerAndVerifyCustomer(email, oldPass, "Người Dùng Reset");
 
-        JsonNode initialLogin = loginAndGetData(email, oldPass);
-        String oldRefresh = initialLogin.get("refreshToken").asText();
+        LoginResult initialSession = loginAndGetSession(email, oldPass);
 
         mockMvc.perform(post("/api/v1/auth/forgot-password")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -208,14 +198,16 @@ class Phase1AuthAndRbacIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("INVALID_OTP"));
 
-        // Old refresh token was revoked
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("refreshToken", oldRefresh))))
+        // Existing session cookie was revoked
+        mockMvc.perform(get("/api/v1/auth/me")
+                .cookie(initialSession.sessionCookie()))
             .andExpect(status().isUnauthorized());
 
-        // New password works
-        loginAndGetData(email, newPass);
+        // New password creates a fresh valid session
+        LoginResult newSession = loginAndGetSession(email, newPass);
+        mockMvc.perform(get("/api/v1/auth/me")
+                .cookie(newSession.sessionCookie()))
+            .andExpect(status().isOk());
     }
 
     @Test
@@ -227,21 +219,21 @@ class Phase1AuthAndRbacIntegrationTest {
         // Customer calling admin API rejected
         String customerEmail = "cust_rbac@nhantech.vn";
         registerAndVerifyCustomer(customerEmail, "Customer123!", "Khách RBAC");
-        String customerToken = loginAndGetData(customerEmail, "Customer123!").get("accessToken").asText();
+        Cookie customerCookie = loginAndGetSession(customerEmail, "Customer123!").sessionCookie();
 
         mockMvc.perform(get("/api/v1/admin/users")
-                .header("Authorization", "Bearer " + customerToken))
+                .cookie(customerCookie))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         // Seeded Admin logs in
-        JsonNode adminLogin = loginAndGetData("admin@nhantech.vn", "Admin@123456");
-        String adminToken = adminLogin.get("accessToken").asText();
-        long adminId = adminLogin.get("user").get("id").asLong();
+        LoginResult adminLogin = loginAndGetSession("admin@nhantech.vn", "Admin@123456");
+        Cookie adminCookie = adminLogin.sessionCookie();
+        long adminId = adminLogin.user().get("id").asLong();
 
         // Last Admin cannot be locked or demoted (P1-07)
         mockMvc.perform(patch("/api/v1/admin/users/" + adminId + "/status")
-                .header("Authorization", "Bearer " + adminToken)
+                .cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "status", "LOCKED",
@@ -251,7 +243,7 @@ class Phase1AuthAndRbacIntegrationTest {
             .andExpect(jsonPath("$.code").value("LAST_ADMIN_PROTECTED"));
 
         mockMvc.perform(put("/api/v1/admin/users/" + adminId + "/roles")
-                .header("Authorization", "Bearer " + adminToken)
+                .cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "roles", List.of("STAFF")
@@ -264,7 +256,7 @@ class Phase1AuthAndRbacIntegrationTest {
         long staffId = registerAndVerifyCustomer(staffEmail, "StaffPass123!", "Nhân Viên Test");
 
         mockMvc.perform(put("/api/v1/admin/users/" + staffId + "/roles")
-                .header("Authorization", "Bearer " + adminToken)
+                .cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "roles", List.of("STAFF")
@@ -272,17 +264,17 @@ class Phase1AuthAndRbacIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.roles[0]").value("STAFF"));
 
-        String staffToken = loginAndGetData(staffEmail, "StaffPass123!").get("accessToken").asText();
+        Cookie staffCookie = loginAndGetSession(staffEmail, "StaffPass123!").sessionCookie();
 
         // TC-12: Staff lacks ROLE_WRITE and AUDIT_READ -> forbidden and logged
         mockMvc.perform(get("/api/v1/admin/audit-logs")
-                .header("Authorization", "Bearer " + staffToken))
+                .cookie(staffCookie))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         // Admin can see ACCESS_DENIED audit log
         mockMvc.perform(get("/api/v1/admin/audit-logs?action=ACCESS_DENIED")
-                .header("Authorization", "Bearer " + adminToken))
+                .cookie(adminCookie))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.items.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
@@ -337,7 +329,7 @@ class Phase1AuthAndRbacIntegrationTest {
         return userId;
     }
 
-    private JsonNode loginAndGetData(String email, String password) throws Exception {
+    private LoginResult loginAndGetSession(String email, String password) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
@@ -346,7 +338,15 @@ class Phase1AuthAndRbacIntegrationTest {
                 ))))
             .andExpect(status().isOk())
             .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("data");
+
+        String setCookie = res.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).isNotNull();
+        Cookie cookie = res.getResponse().getCookie(SESSION_COOKIE_NAME);
+        assertThat(cookie).isNotNull();
+
+        JsonNode userNode = objectMapper.readTree(res.getResponse().getContentAsString())
+            .get("data").get("user");
+        return new LoginResult(cookie, setCookie, userNode);
     }
 
     private String extractLatestOtpForRecipient(String recipientEmail) throws Exception {
@@ -367,5 +367,8 @@ class Phase1AuthAndRbacIntegrationTest {
             }
         }
         throw new AssertionError("No OTP email captured for " + recipientEmail);
+    }
+
+    private record LoginResult(Cookie sessionCookie, String setCookieHeader, JsonNode user) {
     }
 }

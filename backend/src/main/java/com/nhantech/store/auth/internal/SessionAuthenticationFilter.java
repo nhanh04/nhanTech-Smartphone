@@ -11,29 +11,25 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Authenticates Bearer JWT tokens and loads up-to-date user roles/permissions/status.
+ * Authenticates requests via HTTP-only DB-backed session cookie and loads up-to-date user state.
  */
 @Component
-class JwtAuthenticationFilter extends OncePerRequestFilter {
+class SessionAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-
-    private final JwtService jwtService;
+    private final SessionService sessionService;
     private final UserAccessService userAccessService;
 
-    JwtAuthenticationFilter(JwtService jwtService, UserAccessService userAccessService) {
-        this.jwtService = jwtService;
+    SessionAuthenticationFilter(SessionService sessionService, UserAccessService userAccessService) {
+        this.sessionService = sessionService;
         this.userAccessService = userAccessService;
     }
 
@@ -43,15 +39,17 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
         HttpServletResponse response,
         FilterChain filterChain
     ) throws ServletException, IOException {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (StringUtils.hasText(header) && header.startsWith(BEARER_PREFIX)
-            && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            String token = header.substring(BEARER_PREFIX.length()).trim();
-            jwtService.extractUserId(token)
-                .flatMap(userAccessService::findAuthById)
-                .filter(user -> user.status() == UserStatus.ACTIVE)
-                .ifPresent(user -> authenticateUser(user, request));
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            sessionService.extractSessionToken(request)
+                .flatMap(sessionService::findActiveSession)
+                .ifPresent(session -> {
+                    UserAuthView user = userAccessService.findAuthById(session.getUserId()).orElse(null);
+                    if (user != null && user.status() == UserStatus.ACTIVE) {
+                        authenticateUser(user, request);
+                    } else {
+                        sessionService.revokeSessionById(session.getId());
+                    }
+                });
         }
 
         filterChain.doFilter(request, response);

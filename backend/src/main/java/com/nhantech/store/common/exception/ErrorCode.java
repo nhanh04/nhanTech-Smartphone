@@ -20,6 +20,17 @@ public enum ErrorCode {
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Thao tác quá nhanh, vui lòng thử lại sau"),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "Token không hợp lệ hoặc đã bị thu hồi"),
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dữ liệu yêu cầu"),
+    DUPLICATE_RESOURCE(HttpStatus.CONFLICT, "Dữ liệu đã tồn tại trong hệ thống"),
+    SKU_ALREADY_EXISTS(HttpStatus.CONFLICT, "Mã SKU đã tồn tại"),
+    NEGATIVE_STOCK_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Số lượng tồn kho không được âm hoặc nhỏ hơn số đang giữ"),
+    INSUFFICIENT_STOCK(HttpStatus.BAD_REQUEST, "Số lượng sản phẩm trong kho không đủ"),
+    PRODUCT_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "Sản phẩm hoặc biến thể hiện không còn bán"),
+    VARIANT_DISCONTINUED(HttpStatus.BAD_REQUEST, "Biến thể sản phẩm đã ngừng kinh doanh"),
+    EMPTY_CART(HttpStatus.BAD_REQUEST, "Giỏ hàng đang trống"),
+    ORDER_CANNOT_CANCEL(HttpStatus.CONFLICT, "Đơn hàng không thể hủy ở trạng thái hiện tại"),
+    PAYMENT_INVALID_STATE(HttpStatus.CONFLICT, "Trạng thái đơn hàng không hợp lệ để thanh toán"),
+    INVALID_PAYMENT_SIGNATURE(HttpStatus.BAD_REQUEST, "Chữ ký thanh toán không hợp lệ"),
+    INVALID_FILE_UPLOAD(HttpStatus.BAD_REQUEST, "Tệp tải lên không hợp lệ"),
     LAST_ADMIN_PROTECTED(HttpStatus.CONFLICT, "Không thể khóa hoặc tước quyền quản trị viên cuối cùng"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Đã xảy ra lỗi hệ thống");
 

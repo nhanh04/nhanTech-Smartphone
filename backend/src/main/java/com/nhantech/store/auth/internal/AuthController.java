@@ -1,10 +1,9 @@
 package com.nhantech.store.auth.internal;
 
-import com.nhantech.store.auth.AuthDtos.AuthTokenResponse;
+import com.nhantech.store.auth.AuthDtos.AuthSessionResponse;
 import com.nhantech.store.auth.AuthDtos.EmailOnlyRequest;
 import com.nhantech.store.auth.AuthDtos.LoginRequest;
-import com.nhantech.store.auth.AuthDtos.LogoutRequest;
-import com.nhantech.store.auth.AuthDtos.RefreshTokenRequest;
+import com.nhantech.store.auth.AuthDtos.LoginSessionResult;
 import com.nhantech.store.auth.AuthDtos.RegisterRequest;
 import com.nhantech.store.auth.AuthDtos.RegisterResponse;
 import com.nhantech.store.auth.AuthDtos.ResetPasswordRequest;
@@ -17,6 +16,7 @@ import com.nhantech.store.user.UserProfileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,15 +29,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication", description = "Đăng ký, xác minh OTP, đăng nhập, đăng xuất và đặt lại mật khẩu")
+@Tag(name = "Authentication", description = "Đăng ký, xác minh OTP, đăng nhập/đăng xuất bằng HTTP-only Session và đặt lại mật khẩu")
 class AuthController {
 
     private final AuthService authService;
     private final UserProfileService userProfileService;
+    private final SessionService sessionService;
 
-    AuthController(AuthService authService, UserProfileService userProfileService) {
+    AuthController(
+        AuthService authService,
+        UserProfileService userProfileService,
+        SessionService sessionService
+    ) {
         this.authService = authService;
         this.userProfileService = userProfileService;
+        this.sessionService = sessionService;
     }
 
     @PostMapping("/register")
@@ -72,40 +78,30 @@ class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Đăng nhập và nhận cặp JWT Access/Refresh Token (UC-02)")
-    public ApiResponse<AuthTokenResponse> login(
+    @Operation(summary = "Đăng nhập và cấp HTTP-only Session Cookie (UC-02)")
+    public ApiResponse<AuthSessionResponse> login(
         @Valid @RequestBody LoginRequest request,
-        HttpServletRequest httpRequest
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
     ) {
-        AuthTokenResponse tokens = authService.login(
+        LoginSessionResult result = authService.login(
             request,
             httpRequest.getRemoteAddr(),
             httpRequest.getHeader(HttpHeaders.USER_AGENT)
         );
-        return ApiResponse.ok("Đăng nhập thành công", tokens);
-    }
-
-    @PostMapping("/refresh")
-    @Operation(summary = "Làm mới Access Token bằng Refresh Token")
-    public ApiResponse<AuthTokenResponse> refresh(
-        @Valid @RequestBody RefreshTokenRequest request,
-        HttpServletRequest httpRequest
-    ) {
-        AuthTokenResponse tokens = authService.refresh(
-            request,
-            httpRequest.getRemoteAddr(),
-            httpRequest.getHeader(HttpHeaders.USER_AGENT)
-        );
-        return ApiResponse.ok("Làm mới phiên đăng nhập thành công", tokens);
+        httpResponse.addHeader(HttpHeaders.SET_COOKIE, result.setCookieHeader());
+        return ApiResponse.ok("Đăng nhập thành công", result.session());
     }
 
     @PostMapping("/logout")
-    @Operation(summary = "Đăng xuất và thu hồi Refresh Token (UC-02)")
+    @Operation(summary = "Đăng xuất, thu hồi phiên trong DB và xóa Session Cookie (UC-02)")
     public ApiResponse<Void> logout(
-        @RequestBody(required = false) LogoutRequest request,
-        HttpServletRequest httpRequest
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
     ) {
-        authService.logout(request, httpRequest.getRemoteAddr());
+        String rawSession = sessionService.extractSessionToken(httpRequest).orElse(null);
+        String clearCookie = authService.logout(rawSession, httpRequest.getRemoteAddr());
+        httpResponse.addHeader(HttpHeaders.SET_COOKIE, clearCookie);
         return ApiResponse.ok("Đăng xuất thành công", null);
     }
 
@@ -120,7 +116,7 @@ class AuthController {
     }
 
     @PostMapping("/reset-password")
-    @Operation(summary = "Đặt lại mật khẩu mới bằng OTP dùng một lần (UC-03)")
+    @Operation(summary = "Đặt lại mật khẩu mới bằng OTP dùng một lần và thu hồi toàn bộ phiên cũ (UC-03)")
     public ApiResponse<Void> resetPassword(
         @Valid @RequestBody ResetPasswordRequest request,
         HttpServletRequest httpRequest
@@ -130,7 +126,7 @@ class AuthController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Lấy thông tin tài khoản hiện tại")
+    @Operation(summary = "Lấy thông tin tài khoản hiện tại từ phiên đăng nhập")
     public ApiResponse<UserProfileDto> me() {
         return ApiResponse.ok(userProfileService.getMyProfile(SecurityUtils.requireUserId()));
     }

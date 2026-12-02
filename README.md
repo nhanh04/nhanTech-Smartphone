@@ -3,7 +3,7 @@
 Website thương mại điện tử bán điện thoại và phụ kiện công nghệ tích hợp Spring AI và khai phá dữ liệu SPMF, xây dựng theo kiến trúc **Modular Monolith**.
 
 ## Cấu trúc thư mục
-- `backend/` — Spring Boot 3.4 (Java 21, Spring Modulith, Spring Security + JWT, Flyway, PostgreSQL)
+- `backend/` — Spring Boot 3.4 (Java 21, Spring Modulith, Spring Security + HTTP-only Session, Flyway, PostgreSQL)
 - `frontend/` — React + TypeScript + Vite + Tailwind CSS (Storefront & Admin UI tiếng Việt)
 - `docs/` — Quyết định Phase 0, quy ước Git/Modular Monolith, đặc tả API MVP
 - `docker-compose.yml` — PostgreSQL (`pgvector:pg16`) + Mailpit (xem OTP email local)

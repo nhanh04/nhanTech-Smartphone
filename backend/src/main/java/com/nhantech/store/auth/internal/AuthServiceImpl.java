@@ -2,16 +2,16 @@ package com.nhantech.store.auth.internal;
 
 import com.nhantech.store.audit.AuditCommand;
 import com.nhantech.store.audit.AuditService;
-import com.nhantech.store.auth.AuthDtos.AuthTokenResponse;
+import com.nhantech.store.auth.AuthDtos.AuthSessionResponse;
 import com.nhantech.store.auth.AuthDtos.EmailOnlyRequest;
 import com.nhantech.store.auth.AuthDtos.LoginRequest;
-import com.nhantech.store.auth.AuthDtos.LogoutRequest;
-import com.nhantech.store.auth.AuthDtos.RefreshTokenRequest;
+import com.nhantech.store.auth.AuthDtos.LoginSessionResult;
 import com.nhantech.store.auth.AuthDtos.RegisterRequest;
 import com.nhantech.store.auth.AuthDtos.RegisterResponse;
 import com.nhantech.store.auth.AuthDtos.ResetPasswordRequest;
 import com.nhantech.store.auth.AuthDtos.VerifyEmailRequest;
 import com.nhantech.store.auth.AuthService;
+import com.nhantech.store.auth.internal.SessionService.CreatedSession;
 import com.nhantech.store.common.exception.AppException;
 import com.nhantech.store.common.exception.ErrorCode;
 import com.nhantech.store.user.UserAccessService;
@@ -25,7 +25,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 @Service
 class AuthServiceImpl implements AuthService {
@@ -33,9 +32,8 @@ class AuthServiceImpl implements AuthService {
     private final UserAccessService userAccessService;
     private final UserProfileService userProfileService;
     private final EmailOtpRepository emailOtpRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
     private final RateLimitService rateLimitService;
     private final EmailNotificationService emailNotificationService;
     private final AuditService auditService;
@@ -47,9 +45,8 @@ class AuthServiceImpl implements AuthService {
         UserAccessService userAccessService,
         UserProfileService userProfileService,
         EmailOtpRepository emailOtpRepository,
-        RefreshTokenRepository refreshTokenRepository,
+        SessionService sessionService,
         PasswordEncoder passwordEncoder,
-        JwtService jwtService,
         RateLimitService rateLimitService,
         EmailNotificationService emailNotificationService,
         AuditService auditService,
@@ -60,9 +57,8 @@ class AuthServiceImpl implements AuthService {
         this.userAccessService = userAccessService;
         this.userProfileService = userProfileService;
         this.emailOtpRepository = emailOtpRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
+        this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
         this.rateLimitService = rateLimitService;
         this.emailNotificationService = emailNotificationService;
         this.auditService = auditService;
@@ -142,7 +138,7 @@ class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthTokenResponse login(LoginRequest request, String clientIp, String userAgent) {
+    public LoginSessionResult login(LoginRequest request, String clientIp, String userAgent) {
         String email = normalizeEmail(request.email());
         rateLimitService.checkLoginAllowed(clientIp, email);
 
@@ -182,7 +178,7 @@ class AuthServiceImpl implements AuthService {
         }
 
         rateLimitService.resetLoginFailures(clientIp, email);
-        AuthTokenResponse response = issueSessionTokens(user, clientIp, userAgent);
+        CreatedSession created = sessionService.createSession(user.id(), clientIp, userAgent);
 
         auditService.record(AuditCommand.success(
             user.id(),
@@ -190,60 +186,32 @@ class AuthServiceImpl implements AuthService {
             "LOGIN_SUCCESS",
             "AUTH",
             String.valueOf(user.id()),
-            "User logged in successfully",
+            "User logged in via HTTP-only session",
             clientIp
         ));
-        return response;
+
+        AuthSessionResponse body = new AuthSessionResponse(
+            userProfileService.getMyProfile(user.id()),
+            created.expiresAt()
+        );
+        return new LoginSessionResult(body, created.setCookieHeader());
     }
 
     @Override
     @Transactional
-    public AuthTokenResponse refresh(RefreshTokenRequest request, String clientIp, String userAgent) {
-        String tokenHash = TokenHashUtils.sha256Hex(request.refreshToken().trim());
-        RefreshTokenEntity existing = refreshTokenRepository.findByTokenHash(tokenHash)
-            .orElseThrow(() -> new AppException(ErrorCode.INVALID_TOKEN));
-
-        Instant now = Instant.now();
-        if (existing.getRevokedAt() != null || existing.getExpiresAt().isBefore(now)) {
-            throw new AppException(ErrorCode.INVALID_TOKEN);
-        }
-
-        UserAuthView user = userAccessService.findAuthById(existing.getUserId())
-            .orElseThrow(() -> new AppException(ErrorCode.INVALID_TOKEN));
-
-        if (user.status() != UserStatus.ACTIVE) {
-            existing.setRevokedAt(now);
-            refreshTokenRepository.save(existing);
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED, "Tài khoản không ở trạng thái hoạt động");
-        }
-
-        existing.setRevokedAt(now);
-        refreshTokenRepository.save(existing);
-        return issueSessionTokens(user, clientIp, userAgent);
-    }
-
-    @Override
-    @Transactional
-    public void logout(LogoutRequest request, String clientIp) {
-        if (request == null || !StringUtils.hasText(request.refreshToken())) {
-            return;
-        }
-        String tokenHash = TokenHashUtils.sha256Hex(request.refreshToken().trim());
-        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
-            if (token.getRevokedAt() == null) {
-                token.setRevokedAt(Instant.now());
-                refreshTokenRepository.save(token);
-                auditService.record(AuditCommand.success(
-                    token.getUserId(),
-                    null,
-                    "LOGOUT",
-                    "AUTH",
-                    String.valueOf(token.getUserId()),
-                    "Revoked refresh session",
-                    clientIp
-                ));
-            }
-        });
+    public String logout(String rawSessionToken, String clientIp) {
+        sessionService.revokeSession(rawSessionToken).ifPresent(userId ->
+            auditService.record(AuditCommand.success(
+                userId,
+                null,
+                "LOGOUT",
+                "AUTH",
+                String.valueOf(userId),
+                "Revoked HTTP-only session",
+                clientIp
+            ))
+        );
+        return sessionService.buildClearCookieHeader();
     }
 
     @Override
@@ -280,7 +248,7 @@ class AuthServiceImpl implements AuthService {
         String newHash = passwordEncoder.encode(request.newPassword());
 
         userAccessService.updatePasswordHash(otp.getUserId(), newHash);
-        refreshTokenRepository.revokeAllActiveByUserId(otp.getUserId(), Instant.now());
+        sessionService.revokeAllForUser(otp.getUserId());
 
         auditService.record(AuditCommand.success(
             otp.getUserId(),
@@ -291,28 +259,6 @@ class AuthServiceImpl implements AuthService {
             "Password reset via single-use OTP and existing sessions revoked",
             clientIp
         ));
-    }
-
-    private AuthTokenResponse issueSessionTokens(UserAuthView user, String clientIp, String userAgent) {
-        String accessToken = jwtService.generateAccessToken(user);
-        String rawRefreshToken = TokenHashUtils.generateOpaqueToken();
-
-        RefreshTokenEntity refreshEntity = new RefreshTokenEntity();
-        refreshEntity.setUserId(user.id());
-        refreshEntity.setTokenHash(TokenHashUtils.sha256Hex(rawRefreshToken));
-        refreshEntity.setExpiresAt(Instant.now().plusSeconds(jwtService.getRefreshExpirationSeconds()));
-        refreshEntity.setIpAddress(clientIp);
-        refreshEntity.setUserAgent(truncate(userAgent, 255));
-        refreshTokenRepository.save(refreshEntity);
-
-        return new AuthTokenResponse(
-            "Bearer",
-            accessToken,
-            jwtService.getAccessExpirationSeconds(),
-            rawRefreshToken,
-            jwtService.getRefreshExpirationSeconds(),
-            userProfileService.getMyProfile(user.id())
-        );
     }
 
     private void issueOtpAndSend(Long userId, String email, String fullName, OtpPurpose purpose) {
@@ -384,12 +330,5 @@ class AuthServiceImpl implements AuthService {
 
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private String truncate(String val, int maxLen) {
-        if (val == null || val.length() <= maxLen) {
-            return val;
-        }
-        return val.substring(0, maxLen);
     }
 }

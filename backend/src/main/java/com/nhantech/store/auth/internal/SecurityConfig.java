@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -33,18 +34,18 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableMethodSecurity
 class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final SessionAuthenticationFilter sessionAuthenticationFilter;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final List<String> allowedOrigins;
 
     SecurityConfig(
-        JwtAuthenticationFilter jwtAuthenticationFilter,
+        SessionAuthenticationFilter sessionAuthenticationFilter,
         ObjectMapper objectMapper,
         ApplicationEventPublisher eventPublisher,
         @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}") String originsCsv
     ) {
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.sessionAuthenticationFilter = sessionAuthenticationFilter;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
         this.allowedOrigins = Arrays.stream(originsCsv.split(","))
@@ -65,13 +66,22 @@ class SecurityConfig {
                     "/api/v1/auth/verify-email",
                     "/api/v1/auth/resend-verification-otp",
                     "/api/v1/auth/login",
-                    "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout",
                     "/api/v1/auth/forgot-password",
                     "/api/v1/auth/reset-password",
+                    "/api/v1/payments/vnpay/ipn",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",
+                    "/uploads/**",
+                    "/demo-products/**",
                     "/actuator/health"
+                ).permitAll()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/products",
+                    "/api/v1/products/**",
+                    "/api/v1/categories",
+                    "/api/v1/brands"
                 ).permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().authenticated()
@@ -91,7 +101,7 @@ class SecurityConfig {
                     writeError(response, ErrorCode.FORBIDDEN, request.getRequestURI());
                 })
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .build();
     }
 

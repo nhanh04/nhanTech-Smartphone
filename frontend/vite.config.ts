@@ -10,6 +10,14 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      '/uploads': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      '/demo-products': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
     },
   },
 })

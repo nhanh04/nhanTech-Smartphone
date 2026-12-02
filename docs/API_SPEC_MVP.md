@@ -4,7 +4,7 @@
 
 ## 1. Quy ước chung
 - **Base path:** `/api/v1`
-- **Auth header:** `Authorization: Bearer <accessToken>`
+- **Auth cookie:** `NHANTECH_SESSION` (`HttpOnly`, `SameSite=Lax`, `Path=/`, lưu hash phiên trong PostgreSQL `user_sessions`)
 - **Correlation header:** `X-Correlation-Id` (server tự sinh nếu client không gửi)
 - **Format thành công:**
 ```json
@@ -36,9 +36,8 @@
 | `POST` | `/api/v1/auth/register` | Public | Đăng ký tài khoản mới (`PENDING_VERIFICATION`), gửi mã OTP 6 số qua email (`UC-01`, `BR-01`) |
 | `POST` | `/api/v1/auth/verify-email` | Public | Xác minh email bằng mã OTP 6 số, kích hoạt tài khoản `ACTIVE` |
 | `POST` | `/api/v1/auth/resend-verification-otp` | Public | Gửi lại mã OTP xác minh (có rate-limit) |
-| `POST` | `/api/v1/auth/login` | Public | Đăng nhập, trả về `accessToken` + `refreshToken` (`UC-02`) |
-| `POST` | `/api/v1/auth/refresh` | Public | Làm mới `accessToken` từ `refreshToken` hợp lệ (xoay vòng token) |
-| `POST` | `/api/v1/auth/logout` | Authenticated | Thu hồi phiên `refreshToken` hiện tại (`UC-02`) |
+| `POST` | `/api/v1/auth/login` | Public | Đăng nhập, cấp HTTP-only Session Cookie (`NHANTECH_SESSION`) (`UC-02`) |
+| `POST` | `/api/v1/auth/logout` | Public/Session | Thu hồi phiên trong DB và xóa cookie phiên hiện tại (`UC-02`) |
 | `POST` | `/api/v1/auth/forgot-password` | Public | Gửi mã OTP đặt lại mật khẩu qua email (`UC-03`) |
 | `POST` | `/api/v1/auth/reset-password` | Public | Đổi mật khẩu bằng OTP (mã dùng một lần, thu hồi mọi phiên cũ) |
 | `GET` | `/api/v1/auth/me` | Authenticated | Lấy thông tin người dùng hiện tại, vai trò và quyền |

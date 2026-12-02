@@ -7,11 +7,11 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity, Long> {
+interface UserSessionRepository extends JpaRepository<UserSessionEntity, Long> {
 
-    Optional<RefreshTokenEntity> findByTokenHash(String tokenHash);
+    Optional<UserSessionEntity> findBySessionHash(String sessionHash);
 
     @Modifying
-    @Query("UPDATE RefreshTokenEntity r SET r.revokedAt = :now WHERE r.userId = :userId AND r.revokedAt IS NULL")
+    @Query("UPDATE UserSessionEntity s SET s.revokedAt = :now WHERE s.userId = :userId AND s.revokedAt IS NULL")
     void revokeAllActiveByUserId(@Param("userId") Long userId, @Param("now") Instant now);
 }

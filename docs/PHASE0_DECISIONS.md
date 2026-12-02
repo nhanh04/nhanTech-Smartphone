@@ -22,7 +22,7 @@ Tài liệu ghi nhận kết quả chốt **Phase 0** giữa PM và team phát t
 ## 2. Tech Stack đã chốt (`P0-02`)
 
 - **Kiến trúc:** Modular Monolith (`Spring Modulith` + ArchUnit chặn import chéo giữa `internal` của các module).
-- **Backend:** Java 21, Spring Boot 3.4.x, Maven, Spring Security (JWT Access + Refresh Token lưu DB để thu hồi), Spring Data JPA, Flyway, SpringDoc OpenAPI.
+- **Backend:** Java 21, Spring Boot 3.4.x, Maven, Spring Security (HTTP-only Cookie Session lưu DB), Spring Data JPA, Flyway, SpringDoc OpenAPI.
 - **AI (Phase 7):** Spring AI + PostgreSQL `pgvector`.
 - **Data Mining (Phase 8):** SPMF (`.jar`) chạy nền qua `SPMFAdapter`.
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (`pnpm`), giao diện **Tiếng Việt**.
