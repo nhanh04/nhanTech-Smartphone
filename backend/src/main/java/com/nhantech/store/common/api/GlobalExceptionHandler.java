@@ -19,6 +19,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * Global exception handler returning consistent ErrorResponse payloads.
@@ -64,6 +65,22 @@ public class GlobalExceptionHandler {
             code.name(),
             code.getDefaultMessage(),
             details,
+            request.getRequestURI(),
+            MDC.get(CorrelationIdFilter.MDC_KEY)
+        );
+        return ResponseEntity.status(code.getStatus()).body(body);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+        MethodArgumentTypeMismatchException ex,
+        HttpServletRequest request
+    ) {
+        ErrorCode code = ErrorCode.BAD_REQUEST;
+        ErrorResponse body = ErrorResponse.of(
+            code.name(),
+            "Tham số '" + ex.getName() + "' không hợp lệ",
+            Map.of(),
             request.getRequestURI(),
             MDC.get(CorrelationIdFilter.MDC_KEY)
         );

@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +35,7 @@ class PaymentController {
     }
 
     @PostMapping("/vnpay/create")
+    @PreAuthorize("!hasRole('ADMIN')")
     @Operation(summary = "Khởi tạo yêu cầu thanh toán VNPay Sandbox cho đơn hàng")
     public ApiResponse<VnpayPaymentCreatedResponse> createVnpayPayment(
         @Valid @RequestBody CreateVnpayPaymentRequest request,
@@ -64,6 +66,7 @@ class PaymentController {
     }
 
     @PostMapping("/vnpay/simulate-ipn")
+    @PreAuthorize("!hasRole('ADMIN')")
     @Operation(summary = "Mô phỏng IPN hợp lệ trong môi trường dev/sandbox (chỉ bật khi dev-simulator-enabled=true)")
     public ApiResponse<VnpayIpnResponse> simulateIpn(
         @Valid @RequestBody SimulateVnpayIpnRequest request,
@@ -81,6 +84,7 @@ class PaymentController {
     }
 
     @GetMapping("/orders/{orderId}")
+    @PreAuthorize("!hasRole('ADMIN')")
     @Operation(summary = "Lịch sử giao dịch thanh toán của đơn hàng")
     public ApiResponse<List<PaymentDto>> listPayments(@PathVariable Long orderId) {
         return ApiResponse.ok(paymentService.listPaymentsForOrder(SecurityUtils.requireUserId(), orderId));

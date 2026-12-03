@@ -28,7 +28,7 @@ export function RegisterPage() {
         '/api/v1/auth/register',
         {
           method: 'POST',
-          body: JSON.stringify({ fullName, email, phone: phone || null, password }),
+          body: JSON.stringify({ fullName, email, phone: phone.trim(), password }),
         },
         false
       );
@@ -88,10 +88,11 @@ export function RegisterPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Số điện thoại <span className="text-slate-400 font-normal">(không bắt buộc)</span>
+              Số điện thoại *
             </label>
             <input
               type="tel"
+              required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0901234567"

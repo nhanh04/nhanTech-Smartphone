@@ -209,7 +209,7 @@ export function CheckoutPage() {
         </div>
       )}
 
-      <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
@@ -340,7 +340,7 @@ export function CheckoutPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit space-y-4">
+        <form onSubmit={handlePlaceOrder} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit space-y-4">
           <h2 className="text-lg font-bold text-slate-900">Đơn hàng của bạn</h2>
           <div className="divide-y divide-slate-100 max-h-64 overflow-auto">
             {cart.items.map((item) => (
@@ -383,8 +383,8 @@ export function CheckoutPage() {
           >
             {submitting ? 'Đang xử lý đơn hàng...' : 'Xác nhận đặt hàng'}
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

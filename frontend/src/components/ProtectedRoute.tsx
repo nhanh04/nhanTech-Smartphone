@@ -6,9 +6,13 @@ import { useAuth } from '../context/AuthContext';
 export function ProtectedRoute({
   children,
   allowedRoles,
+  disallowRoles,
+  redirectOnDisallowTo,
 }: {
   children: ReactNode;
   allowedRoles?: string[];
+  disallowRoles?: string[];
+  redirectOnDisallowTo?: string;
 }) {
   const { user, isLoading, isAuthenticated } = useAuth();
   const location = useLocation();
@@ -25,7 +29,14 @@ export function ProtectedRoute({
     return <Navigate to="/dang-nhap" state={{ from: location.pathname }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.some((role) => user.roles.includes(role))) {
+  const isDisallowed = disallowRoles && disallowRoles.some((role) => user.roles.includes(role));
+  if (isDisallowed && redirectOnDisallowTo) {
+    return <Navigate to={redirectOnDisallowTo} replace />;
+  }
+
+  const missingRole = allowedRoles && !allowedRoles.some((role) => user.roles.includes(role));
+
+  if (isDisallowed || missingRole) {
     return (
       <div className="max-w-lg mx-auto my-16 bg-white p-8 rounded-2xl border border-rose-200 text-center shadow-sm">
         <ShieldAlert className="h-12 w-12 text-rose-600 mx-auto mb-3" />

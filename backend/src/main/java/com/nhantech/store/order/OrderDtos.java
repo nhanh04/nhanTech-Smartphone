@@ -31,6 +31,18 @@ public final class OrderDtos {
     ) {
     }
 
+    public record AdminUpdateOrderStatusRequest(
+        @NotNull(message = "Vui lòng chọn trạng thái mới")
+        OrderStatus targetStatus,
+        @Size(max = 500, message = "Ghi chú tối đa 500 ký tự")
+        String note,
+        @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự")
+        String trackingCode,
+        @Size(max = 100, message = "Đơn vị vận chuyển tối đa 100 ký tự")
+        String carrierName
+    ) {
+    }
+
     public record OrderItemDto(
         Long id,
         Long productId,
@@ -74,7 +86,9 @@ public final class OrderDtos {
         BigDecimal totalAmount,
         int itemCount,
         Instant reservationExpiresAt,
-        Instant createdAt
+        Instant createdAt,
+        String recipientName,
+        String trackingCode
     ) {
     }
 
@@ -92,6 +106,8 @@ public final class OrderDtos {
         ShippingAddressSnapshot shippingAddress,
         String customerNote,
         String cancelReason,
+        String trackingCode,
+        String carrierName,
         Instant reservationExpiresAt,
         List<OrderItemDto> items,
         List<OrderStatusHistoryDto> histories,

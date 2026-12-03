@@ -20,7 +20,8 @@ function parseJsonPairs(text: string | null): Array<[string, string]> {
 
 export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const isAdminAccount = user?.roles.includes('ADMIN') ?? false;
   const { addToCart } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -223,6 +224,11 @@ export function ProductDetailPage() {
           )}
 
           {selectedVariant && (
+            isAdminAccount ? (
+              <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
+                Tài khoản Quản trị viên (ADMIN) chỉ dùng cho nghiệp vụ quản trị, không đặt hàng.
+              </div>
+            ) : (
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden">
                 <button
@@ -262,6 +268,7 @@ export function ProductDetailPage() {
                   : 'Đăng nhập để thêm vào giỏ'}
               </button>
             </div>
+            )
           )}
 
           {feedback && (

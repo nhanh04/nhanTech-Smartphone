@@ -71,6 +71,13 @@ export interface RoleDto {
   permissions: string[];
 }
 
+export interface PermissionDto {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+}
+
 export interface AuditLogDto {
   id: number;
   actorUserId: number | null;

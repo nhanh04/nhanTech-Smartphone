@@ -91,7 +91,8 @@ class Phase1AuthAndRbacIntegrationTest {
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", email,
                     "password", password,
-                    "fullName", "Duplicate User"
+                    "fullName", "Duplicate User",
+                    "phone", "0901234567"
                 ))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
@@ -311,7 +312,8 @@ class Phase1AuthAndRbacIntegrationTest {
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", email,
                     "password", password,
-                    "fullName", fullName
+                    "fullName", fullName,
+                    "phone", "0901234567"
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

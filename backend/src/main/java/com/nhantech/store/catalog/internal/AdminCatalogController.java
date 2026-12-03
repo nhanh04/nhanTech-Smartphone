@@ -16,7 +16,6 @@ import com.nhantech.store.catalog.CatalogDtos.UpdateVariantRequest;
 import com.nhantech.store.catalog.ProductStatus;
 import com.nhantech.store.common.api.ApiResponse;
 import com.nhantech.store.common.api.PageResponse;
-import com.nhantech.store.common.security.PermissionConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +40,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/admin")
+@PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
 @Tag(name = "Admin Catalog", description = "Quản trị thương hiệu, danh mục, sản phẩm, biến thể và hình ảnh (UC-13, UC-14)")
 class AdminCatalogController {
 
@@ -51,7 +51,6 @@ class AdminCatalogController {
     }
 
     @GetMapping("/brands")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_READ + "')")
     @Operation(summary = "Danh sách thương hiệu")
     public ApiResponse<List<BrandDto>> listBrands() {
         return ApiResponse.ok(catalogAdminService.listBrands());
@@ -59,14 +58,12 @@ class AdminCatalogController {
 
     @PostMapping("/brands")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Tạo thương hiệu")
     public ApiResponse<BrandDto> createBrand(@Valid @RequestBody BrandRequest request, HttpServletRequest http) {
         return ApiResponse.ok("Tạo thương hiệu thành công", catalogAdminService.createBrand(request, http.getRemoteAddr()));
     }
 
     @PutMapping("/brands/{id}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Cập nhật thương hiệu")
     public ApiResponse<BrandDto> updateBrand(
         @PathVariable Long id,
@@ -77,7 +74,6 @@ class AdminCatalogController {
     }
 
     @GetMapping("/categories")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_READ + "')")
     @Operation(summary = "Danh sách danh mục")
     public ApiResponse<List<CategoryDto>> listCategories() {
         return ApiResponse.ok(catalogAdminService.listCategories());
@@ -85,14 +81,12 @@ class AdminCatalogController {
 
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Tạo danh mục")
     public ApiResponse<CategoryDto> createCategory(@Valid @RequestBody CategoryRequest request, HttpServletRequest http) {
         return ApiResponse.ok("Tạo danh mục thành công", catalogAdminService.createCategory(request, http.getRemoteAddr()));
     }
 
     @PutMapping("/categories/{id}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Cập nhật danh mục")
     public ApiResponse<CategoryDto> updateCategory(
         @PathVariable Long id,
@@ -103,7 +97,6 @@ class AdminCatalogController {
     }
 
     @GetMapping("/products")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_READ + "')")
     @Operation(summary = "Danh sách sản phẩm quản trị")
     public ApiResponse<PageResponse<ProductSummaryDto>> listProducts(
         @RequestParam(required = false) String keyword,
@@ -121,7 +114,6 @@ class AdminCatalogController {
     }
 
     @GetMapping("/products/{id}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_READ + "')")
     @Operation(summary = "Chi tiết sản phẩm quản trị")
     public ApiResponse<ProductDetailDto> getProduct(@PathVariable Long id) {
         return ApiResponse.ok(catalogAdminService.getProduct(id));
@@ -129,7 +121,6 @@ class AdminCatalogController {
 
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Tạo sản phẩm mới")
     public ApiResponse<ProductDetailDto> createProduct(
         @Valid @RequestBody SaveProductRequest request,
@@ -139,7 +130,6 @@ class AdminCatalogController {
     }
 
     @PutMapping("/products/{id}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Cập nhật sản phẩm")
     public ApiResponse<ProductDetailDto> updateProduct(
         @PathVariable Long id,
@@ -150,7 +140,6 @@ class AdminCatalogController {
     }
 
     @PatchMapping("/products/{id}/status")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Đổi trạng thái sản phẩm (DRAFT / PUBLISHED / DISCONTINUED)")
     public ApiResponse<ProductDetailDto> updateProductStatus(
         @PathVariable Long id,
@@ -165,7 +154,6 @@ class AdminCatalogController {
 
     @PostMapping("/products/{productId}/variants")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Thêm biến thể sản phẩm (SKU duy nhất)")
     public ApiResponse<ProductVariantDto> createVariant(
         @PathVariable Long productId,
@@ -179,7 +167,6 @@ class AdminCatalogController {
     }
 
     @PutMapping("/variants/{variantId}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Cập nhật biến thể sản phẩm")
     public ApiResponse<ProductVariantDto> updateVariant(
         @PathVariable Long variantId,
@@ -193,7 +180,6 @@ class AdminCatalogController {
     }
 
     @PatchMapping("/variants/{variantId}/discontinue")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Ngừng bán biến thể (thay vì xóa để bảo toàn lịch sử)")
     public ApiResponse<ProductVariantDto> discontinueVariant(
         @PathVariable Long variantId,
@@ -207,7 +193,6 @@ class AdminCatalogController {
 
     @PostMapping(value = "/products/{productId}/images/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Upload hình ảnh sản phẩm (PNG/JPG/WEBP)")
     public ApiResponse<ProductImageDto> uploadImage(
         @PathVariable Long productId,
@@ -223,7 +208,6 @@ class AdminCatalogController {
     }
 
     @PatchMapping("/products/{productId}/images/{imageId}/primary")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Đặt ảnh làm ảnh chính")
     public ApiResponse<Void> setPrimaryImage(
         @PathVariable Long productId,
@@ -235,7 +219,6 @@ class AdminCatalogController {
     }
 
     @DeleteMapping("/products/{productId}/images/{imageId}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.CATALOG_WRITE + "')")
     @Operation(summary = "Xóa hình ảnh sản phẩm")
     public ApiResponse<Void> deleteImage(
         @PathVariable Long productId,

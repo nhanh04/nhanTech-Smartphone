@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Crosshair, ExternalLink, Keyboard, Loader2, MapPin, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import type { AddressDto, SaveAddressPayload } from '../types/storefront';
 
 interface AddressFormPanelProps {
@@ -88,11 +89,21 @@ export function AddressFormPanel({
   onSubmit,
   onCancel,
 }: AddressFormPanelProps) {
+  const { user } = useAuth();
   const [mode, setMode] = useState<'MANUAL' | 'GPS'>(
     initial?.locationSource === 'GPS' ? 'GPS' : 'MANUAL'
   );
-  const [recipientName, setRecipientName] = useState(initial?.recipientName ?? '');
-  const [phone, setPhone] = useState(initial?.phone ?? '');
+  const [recipientName, setRecipientName] = useState(
+    initial?.recipientName ?? user?.fullName ?? ''
+  );
+  const [phone, setPhone] = useState(initial?.phone ?? user?.phone ?? '');
+
+  useEffect(() => {
+    if (!initial && user) {
+      setRecipientName((prev) => (prev.trim() ? prev : user.fullName ?? ''));
+      setPhone((prev) => (prev.trim() ? prev : user.phone ?? ''));
+    }
+  }, [initial, user]);
   const [province, setProvince] = useState(initial?.province ?? '');
   const [ward, setWard] = useState(initial?.ward ?? '');
   const [streetName, setStreetName] = useState(initial?.streetLine ?? '');
@@ -286,6 +297,11 @@ export function AddressFormPanel({
             className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
           />
         </div>
+        {!initial && user && (user.fullName || user.phone) && (
+          <p className="text-[11px] text-slate-500">
+            Tên người nhận và số điện thoại được lấy sẵn từ tài khoản của bạn (có thể chỉnh sửa nếu giao cho người khác).
+          </p>
+        )}
 
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input

@@ -21,7 +21,8 @@ export function StorefrontLayout() {
     navigate(q ? `/san-pham?keyword=${encodeURIComponent(q)}` : '/san-pham');
   };
 
-  const canAccessAdmin = hasRole('ADMIN') || hasRole('STAFF');
+  const isAdminAccount = hasRole('ADMIN');
+  const canAccessAdmin = isAdminAccount || hasRole('STAFF');
   const cartCount = cart?.totalQuantity ?? 0;
 
   return (
@@ -61,7 +62,7 @@ export function StorefrontLayout() {
             <Link to="/san-pham" className="hover:text-brand-600 transition-colors">
               Sản phẩm
             </Link>
-            {isAuthenticated && (
+            {isAuthenticated && !isAdminAccount && (
               <Link to="/don-hang" className="hover:text-brand-600 transition-colors">
                 Đơn hàng
               </Link>
@@ -69,19 +70,21 @@ export function StorefrontLayout() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              to="/gio-hang"
-              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
-              title="Giỏ hàng"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              <span className="hidden sm:inline">Giỏ hàng</span>
-              {cartCount > 0 && (
-                <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-brand-600 text-white text-[11px] font-bold">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
+            {!isAdminAccount && (
+              <Link
+                to="/gio-hang"
+                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                title="Giỏ hàng"
+              >
+                <ShoppingCart className="h-4 w-4" />
+                <span className="hidden sm:inline">Giỏ hàng</span>
+                {cartCount > 0 && (
+                  <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-brand-600 text-white text-[11px] font-bold">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {isAuthenticated && user ? (
               <>

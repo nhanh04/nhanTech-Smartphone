@@ -462,7 +462,7 @@ class Phase4OrderPaymentConcurrencyIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
-                    "email", email, "password", password, "fullName", fullName
+                    "email", email, "password", password, "fullName", fullName, "phone", "0901234567"
                 ))))
             .andExpect(status().isCreated());
 

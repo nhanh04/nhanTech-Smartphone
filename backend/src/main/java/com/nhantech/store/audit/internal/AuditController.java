@@ -4,7 +4,6 @@ import com.nhantech.store.audit.AuditLogDto;
 import com.nhantech.store.audit.AuditService;
 import com.nhantech.store.common.api.ApiResponse;
 import com.nhantech.store.common.api.PageResponse;
-import com.nhantech.store.common.security.PermissionConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.PageRequest;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/admin/audit-logs")
+@PreAuthorize("hasRole('ADMIN')")
 @Tag(name = "Audit Logs", description = "Tra cứu nhật ký thao tác hệ thống")
 class AuditController {
 
@@ -26,7 +26,6 @@ class AuditController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('" + PermissionConstants.AUDIT_READ + "')")
     @Operation(summary = "Danh sách nhật ký hệ thống")
     public ApiResponse<PageResponse<AuditLogDto>> getAuditLogs(
         @RequestParam(required = false) String action,

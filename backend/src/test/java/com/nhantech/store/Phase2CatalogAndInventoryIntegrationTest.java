@@ -331,7 +331,8 @@ class Phase2CatalogAndInventoryIntegrationTest {
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", email,
                     "password", password,
-                    "fullName", fullName
+                    "fullName", fullName,
+                    "phone", "0901234567"
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

@@ -2,7 +2,6 @@ package com.nhantech.store.inventory.internal;
 
 import com.nhantech.store.common.api.ApiResponse;
 import com.nhantech.store.common.api.PageResponse;
-import com.nhantech.store.common.security.PermissionConstants;
 import com.nhantech.store.inventory.InventoryDtos.AdjustStockRequest;
 import com.nhantech.store.inventory.InventoryDtos.InventoryItemDto;
 import com.nhantech.store.inventory.InventoryDtos.StockMovementDto;
@@ -25,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/admin")
+@PreAuthorize("hasRole('ADMIN')")
 @Tag(name = "Admin Inventory", description = "Quản lý kho, tồn kho và lịch sử nhập/xuất/điều chỉnh (UC-15)")
 class AdminInventoryController {
 
@@ -35,14 +35,12 @@ class AdminInventoryController {
     }
 
     @GetMapping("/warehouses")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.INVENTORY_READ + "')")
     @Operation(summary = "Danh sách kho hàng")
     public ApiResponse<List<WarehouseDto>> listWarehouses() {
         return ApiResponse.ok(inventoryService.listWarehouses());
     }
 
     @GetMapping("/inventory")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.INVENTORY_READ + "')")
     @Operation(summary = "Danh sách tồn kho theo biến thể")
     public ApiResponse<PageResponse<InventoryItemDto>> listInventories(
         @RequestParam(required = false) String keyword,
@@ -55,14 +53,12 @@ class AdminInventoryController {
     }
 
     @GetMapping("/inventory/variants/{variantId}")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.INVENTORY_READ + "')")
     @Operation(summary = "Xem tồn kho một biến thể")
     public ApiResponse<InventoryItemDto> getByVariant(@PathVariable Long variantId) {
         return ApiResponse.ok(inventoryService.getByVariantId(variantId));
     }
 
     @PostMapping("/inventory/adjust")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.INVENTORY_WRITE + "')")
     @Operation(summary = "Nhập / Xuất / Điều chỉnh tồn kho kèm lý do (BR-10)")
     public ApiResponse<InventoryItemDto> adjustStock(
         @Valid @RequestBody AdjustStockRequest request,
@@ -75,7 +71,6 @@ class AdminInventoryController {
     }
 
     @GetMapping("/inventory/movements")
-    @PreAuthorize("hasAuthority('" + PermissionConstants.INVENTORY_READ + "')")
     @Operation(summary = "Lịch sử biến động kho (StockMovement)")
     public ApiResponse<PageResponse<StockMovementDto>> listMovements(
         @RequestParam(required = false) Long variantId,

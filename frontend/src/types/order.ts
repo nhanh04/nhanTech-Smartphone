@@ -64,6 +64,8 @@ export interface OrderSummaryDto {
   itemCount: number;
   reservationExpiresAt: string | null;
   createdAt: string;
+  recipientName?: string;
+  trackingCode?: string | null;
 }
 
 export interface OrderDetailDto {
@@ -80,6 +82,8 @@ export interface OrderDetailDto {
   shippingAddress: ShippingAddressSnapshot;
   customerNote: string | null;
   cancelReason: string | null;
+  trackingCode: string | null;
+  carrierName: string | null;
   reservationExpiresAt: string | null;
   items: OrderItemDto[];
   histories: OrderStatusHistoryDto[];

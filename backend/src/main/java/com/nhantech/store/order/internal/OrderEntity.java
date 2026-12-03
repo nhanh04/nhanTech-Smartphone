@@ -83,6 +83,12 @@ class OrderEntity {
     @Column(name = "cancel_reason", length = 500)
     private String cancelReason;
 
+    @Column(name = "tracking_code", length = 100)
+    private String trackingCode;
+
+    @Column(name = "carrier_name", length = 100)
+    private String carrierName;
+
     @Column(name = "reservation_expires_at")
     private Instant reservationExpiresAt;
 
@@ -141,6 +147,10 @@ class OrderEntity {
     public void setCustomerNote(String customerNote) { this.customerNote = customerNote; }
     public String getCancelReason() { return cancelReason; }
     public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public String getTrackingCode() { return trackingCode; }
+    public void setTrackingCode(String trackingCode) { this.trackingCode = trackingCode; }
+    public String getCarrierName() { return carrierName; }
+    public void setCarrierName(String carrierName) { this.carrierName = carrierName; }
     public Instant getReservationExpiresAt() { return reservationExpiresAt; }
     public void setReservationExpiresAt(Instant reservationExpiresAt) { this.reservationExpiresAt = reservationExpiresAt; }
     public Instant getCreatedAt() { return createdAt; }

@@ -28,6 +28,7 @@ public enum ErrorCode {
     VARIANT_DISCONTINUED(HttpStatus.BAD_REQUEST, "Biến thể sản phẩm đã ngừng kinh doanh"),
     EMPTY_CART(HttpStatus.BAD_REQUEST, "Giỏ hàng đang trống"),
     ORDER_CANNOT_CANCEL(HttpStatus.CONFLICT, "Đơn hàng không thể hủy ở trạng thái hiện tại"),
+    ORDER_INVALID_TRANSITION(HttpStatus.CONFLICT, "Không thể chuyển sang trạng thái đơn hàng yêu cầu"),
     PAYMENT_INVALID_STATE(HttpStatus.CONFLICT, "Trạng thái đơn hàng không hợp lệ để thanh toán"),
     INVALID_PAYMENT_SIGNATURE(HttpStatus.BAD_REQUEST, "Chữ ký thanh toán không hợp lệ"),
     INVALID_FILE_UPLOAD(HttpStatus.BAD_REQUEST, "Tệp tải lên không hợp lệ"),

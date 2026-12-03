@@ -11,8 +11,8 @@ import type {
 } from '../types/catalog';
 
 export function AdminInventoryPage() {
-  const { hasPermission } = useAuth();
-  const canWrite = hasPermission('INVENTORY_WRITE');
+  const { hasRole } = useAuth();
+  const canWrite = hasRole('ADMIN');
 
   const [warehouses, setWarehouses] = useState<WarehouseDto[]>([]);
   const [items, setItems] = useState<InventoryItemDto[]>([]);
@@ -187,7 +187,7 @@ export function AdminInventoryPage() {
                 <th className="py-2.5 px-3 text-right">Tồn thực</th>
                 <th className="py-2.5 px-3 text-right">Đang giữ</th>
                 <th className="py-2.5 px-3 text-right">Có thể bán</th>
-                <th className="py-2.5 px-3 text-right">Thao tác</th>
+                {canWrite && <th className="py-2.5 px-3 text-right">Thao tác</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -203,8 +203,8 @@ export function AdminInventoryPage() {
                   <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
                     {item.availableQuantity}
                   </td>
-                  <td className="py-2.5 px-3 text-right">
-                    {canWrite && (
+                  {canWrite && (
+                    <td className="py-2.5 px-3 text-right">
                       <button
                         onClick={() => setSelectedItem(item)}
                         className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-slate-300 text-xs font-medium hover:bg-white"
@@ -212,8 +212,8 @@ export function AdminInventoryPage() {
                         <ArrowDownUp className="h-3.5 w-3.5" />
                         Nhập / Xuất
                       </button>
-                    )}
-                  </td>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

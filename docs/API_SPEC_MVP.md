@@ -49,9 +49,13 @@
 | `GET` | `/api/v1/admin/roles` | `ROLE_READ` | Danh sách vai trò và quyền |
 | `GET` | `/api/v1/admin/audit-logs` | `AUDIT_READ` | Tra cứu nhật ký thao tác hệ thống |
 
-## 3. Lộ trình Endpoint MVP (Phase 2–5)
+## 3. Endpoint MVP hoàn chỉnh (Phase 2–5)
 
-- **Catalog & Inventory (Phase 2):** `/api/v1/admin/brands`, `/api/v1/admin/categories`, `/api/v1/admin/products`, `/api/v1/admin/products/{id}/variants`, `/api/v1/admin/inventory/adjust`
-- **Storefront & Cart (Phase 3):** `/api/v1/products`, `/api/v1/products/{id}`, `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/users/me/addresses`
-- **Orders & VNPay Payment (Phase 4):** `/api/v1/orders`, `/api/v1/orders/{id}`, `/api/v1/orders/{id}/cancel`, `/api/v1/payments/vnpay/create`, `/api/v1/payments/vnpay/ipn`
-- **Operations (Phase 5):** `/api/v1/admin/orders`, `/api/v1/admin/orders/{id}/status`
+| Nhóm | Method & Endpoint | Quyền | Mô tả |
+|---|---|---|---|
+| **Catalog & Inventory** | `GET/POST/PUT /api/v1/admin/brands`, `/categories`, `/products` | `CATALOG_READ/WRITE` | Quản trị thương hiệu, danh mục, sản phẩm & ảnh |
+| **Variants & Stock** | `POST /api/v1/admin/products/{id}/variants`, `POST /api/v1/admin/inventory/adjust` | `CATALOG_WRITE`, `INVENTORY_WRITE` | Biến thể, tồn kho (`INBOUND`/`OUTBOUND`/`ADJUSTMENT`) & lịch sử biến động |
+| **Storefront & Cart** | `GET /api/v1/products`, `/products/{id}`, `GET/POST/PUT/DELETE /api/v1/cart/**`, `/users/me/addresses/**` | Public / Customer | Tìm kiếm, lọc, giỏ hàng và sổ địa chỉ (hỗ trợ tọa độ GPS) |
+| **Orders & VNPay** | `POST /api/v1/orders`, `GET /api/v1/orders/**`, `POST /api/v1/orders/{id}/cancel`, `POST /api/v1/payments/vnpay/create`, `POST/GET /api/v1/payments/vnpay/ipn` | Customer / Public IPN | Checkout có `Idempotency-Key`, giữ hàng 15 phút, thanh toán VNPay Sandbox & IPN idempotent |
+| **Admin Orders (P5)** | `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/{id}`, `PATCH /api/v1/admin/orders/{id}/status` | `ORDER_READ` / `ORDER_WRITE` | Hàng đợi đơn, lọc trạng thái/từ khóa, state machine, xác minh VNPay, trừ kho thật `DEDUCT_RESERVED`, nhập mã vận đơn |
+| **Users & RBAC (P5)** | `GET/POST /api/v1/admin/users`, `GET /api/v1/admin/users/{id}`, `PUT /api/v1/admin/roles/{id}/permissions`, `GET /api/v1/admin/permissions` | `USER_READ/WRITE`, `ROLE_READ/WRITE` | Tạo nhân viên, phân quyền chi tiết theo vai trò, khóa/mở khóa (thu hồi session tức thì) |

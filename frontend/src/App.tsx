@@ -2,12 +2,13 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StorefrontLayout } from './components/StorefrontLayout';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { AccountPage } from './pages/AccountPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
+import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -20,6 +21,14 @@ import { ProductsPage } from './pages/ProductsPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { VnpayReturnPage } from './pages/VnpayReturnPage';
+
+function AdminIndexRoute() {
+  const { hasRole } = useAuth();
+  if (hasRole('ADMIN')) {
+    return <AdminDashboardPage />;
+  }
+  return <Navigate to="/admin/orders" replace />;
+}
 
 export function App() {
   return (
@@ -38,7 +47,7 @@ export function App() {
               <Route
                 path="/gio-hang"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute disallowRoles={['ADMIN']} redirectOnDisallowTo="/admin">
                     <CartPage />
                   </ProtectedRoute>
                 }
@@ -46,7 +55,7 @@ export function App() {
               <Route
                 path="/checkout"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute disallowRoles={['ADMIN']} redirectOnDisallowTo="/admin">
                     <CheckoutPage />
                   </ProtectedRoute>
                 }
@@ -54,7 +63,7 @@ export function App() {
               <Route
                 path="/thanh-toan/vnpay-return"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute disallowRoles={['ADMIN']} redirectOnDisallowTo="/admin">
                     <VnpayReturnPage />
                   </ProtectedRoute>
                 }
@@ -62,7 +71,7 @@ export function App() {
               <Route
                 path="/don-hang"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute disallowRoles={['ADMIN']} redirectOnDisallowTo="/admin">
                     <OrdersPage />
                   </ProtectedRoute>
                 }
@@ -70,7 +79,7 @@ export function App() {
               <Route
                 path="/don-hang/:id"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute disallowRoles={['ADMIN']} redirectOnDisallowTo="/admin">
                     <OrderDetailPage />
                   </ProtectedRoute>
                 }
@@ -93,9 +102,31 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<AdminDashboardPage />} />
-              <Route path="catalog" element={<AdminCatalogPage />} />
-              <Route path="inventory" element={<AdminInventoryPage />} />
+              <Route index element={<AdminIndexRoute />} />
+              <Route
+                path="orders"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN', 'STAFF']}>
+                    <AdminOrdersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="catalog"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN', 'STAFF']}>
+                    <AdminCatalogPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="inventory"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <AdminInventoryPage />
+                  </ProtectedRoute>
+                }
+              />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CreditCard, ExternalLink, XCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, ExternalLink, Truck, XCircle } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, apiRequest } from '../lib/api';
 import type { OrderDetailDto, VnpayPaymentCreatedResponse } from '../types/order';
@@ -159,6 +159,17 @@ export function OrderDetailPage() {
                 .filter(Boolean)
                 .join(', ')}
             </div>
+            {order.trackingCode ? (
+              <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 font-semibold">
+                <Truck className="h-3.5 w-3.5" />
+                Mã vận đơn: <span className="font-mono">{order.trackingCode}</span>
+                {order.carrierName ? ` • ${order.carrierName}` : ''}
+              </div>
+            ) : (
+              <div className="mt-2 text-xs text-slate-500">
+                Mã vận đơn: chưa bàn giao đơn vị vận chuyển
+              </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 space-y-1">

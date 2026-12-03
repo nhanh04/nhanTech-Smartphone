@@ -8,6 +8,7 @@ import type { AddressDto, SaveAddressPayload } from '../types/storefront';
 
 export function AccountPage() {
   const { user, refreshProfile } = useAuth();
+  const isAdminAccount = user?.roles.includes('ADMIN') ?? false;
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [message, setMessage] = useState<string | null>(null);
@@ -19,13 +20,14 @@ export function AccountPage() {
   const [editingAddr, setEditingAddr] = useState<AddressDto | null>(null);
 
   const loadAddresses = useCallback(async () => {
+    if (isAdminAccount) return;
     try {
       const res = await apiRequest<AddressDto[]>('/api/v1/users/me/addresses');
       setAddresses(res.data);
     } catch {
       // Ignore if unauthenticated
     }
-  }, []);
+  }, [isAdminAccount]);
 
   useEffect(() => {
     void loadAddresses();
@@ -41,7 +43,7 @@ export function AccountPage() {
     try {
       const res = await apiRequest<UserProfile>('/api/v1/users/me', {
         method: 'PUT',
-        body: JSON.stringify({ fullName, phone: phone || null }),
+        body: JSON.stringify({ fullName, phone: phone.trim() }),
       });
       await refreshProfile();
       setMessage(res.message);
@@ -127,11 +129,13 @@ export function AccountPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Số điện thoại</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Số điện thoại *</label>
             <input
               type="tel"
+              required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
+              placeholder="0901234567"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>
@@ -147,6 +151,7 @@ export function AccountPage() {
         </form>
       </div>
 
+      {!isAdminAccount && (
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -248,6 +253,7 @@ export function AccountPage() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

@@ -1,11 +1,15 @@
 package com.nhantech.store.auth.internal;
 
+import com.nhantech.store.user.UserLockedEvent;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.ResponseCookie;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -91,6 +95,18 @@ class SessionService {
     @Transactional
     void revokeAllForUser(Long userId) {
         sessionRepository.revokeAllActiveByUserId(userId, Instant.now());
+    }
+
+    @EventListener
+    @Transactional
+    void onUserLocked(UserLockedEvent event) {
+        revokeAllForUser(event.userId());
+    }
+
+    @Scheduled(fixedDelayString = "${app.session.cleanup-interval-ms:3600000}")
+    @Transactional
+    void purgeStaleSessions() {
+        sessionRepository.deleteStaleSessionsBefore(Instant.now().minus(7, ChronoUnit.DAYS));
     }
 
     String buildClearCookieHeader() {

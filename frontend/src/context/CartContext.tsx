@@ -16,12 +16,13 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const isAdminAccount = user?.roles.includes('ADMIN') ?? false;
   const [cart, setCart] = useState<CartDto | null>(null);
   const [loading, setLoading] = useState(false);
 
   const refreshCart = useCallback(async () => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || isAdminAccount) {
       setCart(null);
       return;
     }
@@ -34,7 +35,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isAdminAccount]);
 
   useEffect(() => {
     void refreshCart();

@@ -5,10 +5,11 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-interface UserRepository extends JpaRepository<UserEntity, Long> {
+interface UserRepository extends JpaRepository<UserEntity, Long>, JpaSpecificationExecutor<UserEntity> {
 
     Optional<UserEntity> findByEmailIgnoreCase(String email);
 
@@ -21,14 +22,6 @@ interface UserRepository extends JpaRepository<UserEntity, Long> {
         WHERE r.code = :roleCode AND u.status = :status
         """)
     long countByRoleCodeAndStatus(@Param("roleCode") String roleCode, @Param("status") UserStatus status);
-
-    @Query("""
-        SELECT u FROM UserEntity u
-        WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
-           OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-        ORDER BY u.createdAt DESC
-        """)
-    Page<UserEntity> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
 
     Page<UserEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

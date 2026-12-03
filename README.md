@@ -5,7 +5,7 @@ Website thương mại điện tử bán điện thoại và phụ kiện công 
 ## Cấu trúc thư mục
 - `backend/` — Spring Boot 3.4 (Java 21, Spring Modulith, Spring Security + HTTP-only Session, Flyway, PostgreSQL)
 - `frontend/` — React + TypeScript + Vite + Tailwind CSS (Storefront & Admin UI tiếng Việt)
-- `docs/` — Quyết định Phase 0, quy ước Git/Modular Monolith, đặc tả API MVP
+- `docs/` — Quyết định Phase 0 ([`PHASE0_DECISIONS.md`](docs/PHASE0_DECISIONS.md)), đặc tả API ([`API_SPEC_MVP.md`](docs/API_SPEC_MVP.md)), hướng dẫn vận hành & demo MVP ([`RUNBOOK_MVP.md`](docs/RUNBOOK_MVP.md))
 - `docker-compose.yml` — PostgreSQL (`pgvector:pg16`) + Mailpit (xem OTP email local)
 
 ## Chạy môi trường phát triển (Local Dev)

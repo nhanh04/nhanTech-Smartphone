@@ -15,8 +15,8 @@ const formatVnd = (amount: number | null) =>
   amount == null ? '—' : new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
 
 export function AdminCatalogPage() {
-  const { hasPermission } = useAuth();
-  const canWrite = hasPermission('CATALOG_WRITE');
+  const { hasRole } = useAuth();
+  const canWrite = hasRole('ADMIN') || hasRole('STAFF');
 
   const [tab, setTab] = useState<'products' | 'brands' | 'categories'>('products');
   const [brands, setBrands] = useState<BrandDto[]>([]);

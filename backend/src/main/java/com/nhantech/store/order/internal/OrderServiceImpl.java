@@ -14,9 +14,13 @@ import com.nhantech.store.common.exception.AppException;
 import com.nhantech.store.common.exception.ErrorCode;
 import com.nhantech.store.common.security.AuthPrincipal;
 import com.nhantech.store.common.security.SecurityUtils;
+import com.nhantech.store.inventory.InventoryDtos.AdjustStockRequest;
 import com.nhantech.store.inventory.InventoryDtos.StockReservationLine;
 import com.nhantech.store.inventory.InventoryService;
+import com.nhantech.store.inventory.MovementType;
+import com.nhantech.store.order.AdminOrderService;
 import com.nhantech.store.order.OrderCancelledEvent;
+import com.nhantech.store.order.OrderDtos.AdminUpdateOrderStatusRequest;
 import com.nhantech.store.order.OrderDtos.CreateOrderRequest;
 import com.nhantech.store.order.OrderDtos.OrderDetailDto;
 import com.nhantech.store.order.OrderDtos.OrderItemDto;
@@ -34,12 +38,15 @@ import com.nhantech.store.order.ShippingMethod;
 import com.nhantech.store.user.AddressDtos.AddressDto;
 import com.nhantech.store.user.AddressService;
 import com.nhantech.store.user.UserAccessService;
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -49,17 +56,27 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 @Service
-class OrderServiceImpl implements OrderService, OrderPaymentPort {
+class OrderServiceImpl implements OrderService, OrderPaymentPort, AdminOrderService {
 
     private static final Set<OrderStatus> CANCELLABLE_STATUSES = Set.of(
         OrderStatus.PENDING,
         OrderStatus.CONFIRMED,
         OrderStatus.PROCESSING
+    );
+
+    private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_ADMIN_TRANSITIONS = Map.of(
+        OrderStatus.PENDING, Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+        OrderStatus.CONFIRMED, Set.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED),
+        OrderStatus.PROCESSING, Set.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
+        OrderStatus.SHIPPED, Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED),
+        OrderStatus.DELIVERY_FAILED, Set.of(OrderStatus.SHIPPED, OrderStatus.RETURNED),
+        OrderStatus.DELIVERED, Set.of(OrderStatus.COMPLETED)
     );
 
     private static final DateTimeFormatter CODE_DATE =
@@ -244,7 +261,155 @@ class OrderServiceImpl implements OrderService, OrderPaymentPort {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<OrderSummaryDto> listMyOrders(Long userId, Pageable pageable) {
-        Page<OrderEntity> page = orderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        return toSummaryPage(orderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<OrderSummaryDto> listOrders(
+        OrderStatus status,
+        PaymentStatus paymentStatus,
+        String keyword,
+        Pageable pageable
+    ) {
+        Specification<OrderEntity> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (paymentStatus != null) {
+                predicates.add(cb.equal(root.get("paymentStatus"), paymentStatus));
+            }
+            if (StringUtils.hasText(keyword)) {
+                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(
+                    cb.like(cb.lower(root.get("orderCode")), pattern),
+                    cb.like(cb.lower(root.get("shippingRecipientName")), pattern),
+                    cb.like(cb.lower(root.get("shippingPhone")), pattern)
+                ));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return toSummaryPage(orderRepository.findAll(spec, pageable));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderDetailDto getOrder(Long orderId) {
+        OrderEntity order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng"));
+        return toDetailDto(order);
+    }
+
+    @Override
+    @Transactional
+    public OrderDetailDto updateOrderStatus(
+        Long orderId,
+        AdminUpdateOrderStatusRequest request,
+        String clientIp
+    ) {
+        OrderEntity order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng"));
+
+        OrderStatus fromStatus = order.getStatus();
+        OrderStatus toStatus = request.targetStatus();
+        Set<OrderStatus> allowedTargets = ALLOWED_ADMIN_TRANSITIONS.getOrDefault(fromStatus, Set.of());
+        if (!allowedTargets.contains(toStatus)) {
+            throw new AppException(
+                ErrorCode.ORDER_INVALID_TRANSITION,
+                "Không thể chuyển đơn hàng từ trạng thái " + fromStatus + " sang " + toStatus
+            );
+        }
+
+        String note = StringUtils.hasText(request.note())
+            ? request.note().trim()
+            : defaultTransitionNote(toStatus);
+
+        if (toStatus == OrderStatus.CONFIRMED) {
+            if (order.getPaymentMethod() == PaymentMethod.VNPAY
+                && order.getPaymentStatus() != PaymentStatus.PAID) {
+                throw new AppException(
+                    ErrorCode.PAYMENT_INVALID_STATE,
+                    "Đơn thanh toán VNPay chưa thanh toán thành công, chưa thể xác nhận"
+                );
+            }
+            order.setReservationExpiresAt(null);
+        } else if (toStatus == OrderStatus.SHIPPED) {
+            String resolvedTracking = StringUtils.hasText(request.trackingCode())
+                ? request.trackingCode().trim()
+                : order.getTrackingCode();
+            if (!StringUtils.hasText(resolvedTracking)) {
+                throw new AppException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Vui lòng nhập mã vận đơn khi bàn giao vận chuyển"
+                );
+            }
+            order.setTrackingCode(resolvedTracking);
+            if (StringUtils.hasText(request.carrierName())) {
+                order.setCarrierName(request.carrierName().trim());
+            } else if (!StringUtils.hasText(order.getCarrierName())) {
+                order.setCarrierName("Giao hàng nội bộ nhanTech");
+            }
+            if (fromStatus != OrderStatus.DELIVERY_FAILED) {
+                commitOrderStock(order, "Xuất kho bàn giao vận chuyển đơn " + order.getOrderCode());
+            }
+        } else if (toStatus == OrderStatus.CANCELLED) {
+            order.setCancelReason(note);
+            order.setReservationExpiresAt(null);
+            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+                order.setPaymentStatus(PaymentStatus.REFUND_REQUIRED);
+            } else {
+                order.setPaymentStatus(PaymentStatus.CANCELLED);
+            }
+            releaseOrderReservation(order, "Quản trị viên hủy đơn " + order.getOrderCode() + ": " + note);
+        } else if (toStatus == OrderStatus.RETURNED) {
+            restockReturnedOrder(order, "Hoàn hàng giao thất bại về kho cho đơn " + order.getOrderCode(), clientIp);
+            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+                order.setPaymentStatus(PaymentStatus.REFUND_REQUIRED);
+            }
+        } else if (toStatus == OrderStatus.DELIVERED || toStatus == OrderStatus.COMPLETED) {
+            if (order.getPaymentMethod() == PaymentMethod.COD
+                && order.getPaymentStatus() == PaymentStatus.UNPAID) {
+                order.setPaymentStatus(PaymentStatus.PAID);
+                eventPublisher.publishEvent(new OrderPaidEvent(
+                    order.getId(),
+                    order.getOrderCode(),
+                    order.getUserId(),
+                    order.getTotalAmount()
+                ));
+            }
+        }
+
+        order.setStatus(toStatus);
+        OrderEntity saved = orderRepository.save(order);
+
+        AuthPrincipal actor = SecurityUtils.requirePrincipal();
+        recordHistory(saved.getId(), fromStatus, toStatus, note, actor.userId(), actor.email());
+        auditService.record(AuditCommand.success(
+            actor.userId(),
+            actor.email(),
+            "ORDER_STATUS_UPDATED",
+            "ORDER",
+            saved.getOrderCode(),
+            fromStatus + " -> " + toStatus + (StringUtils.hasText(saved.getTrackingCode())
+                ? ", tracking=" + saved.getTrackingCode() : "") + ", note=" + note,
+            clientIp
+        ));
+
+        if (toStatus == OrderStatus.CANCELLED) {
+            eventPublisher.publishEvent(new OrderCancelledEvent(
+                saved.getId(),
+                saved.getOrderCode(),
+                saved.getUserId(),
+                saved.getPaymentStatus(),
+                note
+            ));
+        }
+
+        return toDetailDto(saved);
+    }
+
+    private PageResponse<OrderSummaryDto> toSummaryPage(Page<OrderEntity> page) {
         List<Long> orderIds = page.getContent().stream().map(OrderEntity::getId).toList();
         Map<Long, Integer> itemCounts = orderIds.isEmpty()
             ? Map.of()
@@ -264,7 +429,9 @@ class OrderServiceImpl implements OrderService, OrderPaymentPort {
             o.getTotalAmount(),
             itemCounts.getOrDefault(o.getId(), 0),
             o.getReservationExpiresAt(),
-            o.getCreatedAt()
+            o.getCreatedAt(),
+            o.getShippingRecipientName(),
+            o.getTrackingCode()
         )));
     }
 
@@ -463,6 +630,37 @@ class OrderServiceImpl implements OrderService, OrderPaymentPort {
         inventoryService.releaseReservation(lines, "ORDER", order.getOrderCode(), reason);
     }
 
+    private void commitOrderStock(OrderEntity order, String reason) {
+        List<StockReservationLine> lines = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()).stream()
+            .map(i -> new StockReservationLine(i.getVariantId(), i.getQuantity()))
+            .toList();
+        inventoryService.commitReservedStock(lines, "ORDER", order.getOrderCode(), reason);
+    }
+
+    private void restockReturnedOrder(OrderEntity order, String reason, String clientIp) {
+        List<OrderItemEntity> items = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId());
+        for (OrderItemEntity item : items) {
+            inventoryService.adjustStock(
+                new AdjustStockRequest(null, item.getVariantId(), MovementType.INBOUND, item.getQuantity(), reason),
+                clientIp
+            );
+        }
+    }
+
+    private String defaultTransitionNote(OrderStatus status) {
+        return switch (status) {
+            case CONFIRMED -> "Đã xác nhận đơn hàng";
+            case PROCESSING -> "Đang chuẩn bị và đóng gói sản phẩm";
+            case SHIPPED -> "Đã bàn giao đơn vị vận chuyển";
+            case DELIVERED -> "Giao hàng thành công";
+            case DELIVERY_FAILED -> "Giao hàng không thành công";
+            case COMPLETED -> "Đơn hàng hoàn tất";
+            case CANCELLED -> "Quản trị viên hủy đơn hàng";
+            case RETURNED -> "Hàng đã hoàn về kho";
+            default -> "Cập nhật trạng thái đơn hàng";
+        };
+    }
+
     private OrderEntity findOwnedOrder(Long userId, Long orderId) {
         OrderEntity order = orderRepository.findById(orderId)
             .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng"));
@@ -560,6 +758,8 @@ class OrderServiceImpl implements OrderService, OrderPaymentPort {
             ),
             o.getCustomerNote(),
             o.getCancelReason(),
+            o.getTrackingCode(),
+            o.getCarrierName(),
             o.getReservationExpiresAt(),
             items,
             histories,

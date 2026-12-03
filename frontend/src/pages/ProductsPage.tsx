@@ -109,7 +109,7 @@ export function ProductsPage() {
         <aside className="w-full lg:w-72 shrink-0 space-y-5">
           <form
             onSubmit={handleApplyFilters}
-            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5"
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5 lg:sticky lg:top-20"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 font-semibold text-slate-900">

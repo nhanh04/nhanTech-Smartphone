@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /**
@@ -82,6 +83,22 @@ class RateLimitService {
     void clearAll() {
         loginBuckets.clear();
         otpBuckets.clear();
+    }
+
+    @Scheduled(fixedDelayString = "${app.rate-limit.cleanup-interval-ms:300000}")
+    void pruneStaleBuckets() {
+        cleanupBucketMap(loginBuckets, loginWindow);
+        cleanupBucketMap(otpBuckets, otpWindow);
+    }
+
+    private void cleanupBucketMap(Map<String, Deque<Instant>> bucketMap, Duration window) {
+        bucketMap.entrySet().removeIf(entry -> {
+            Deque<Instant> timestamps = entry.getValue();
+            synchronized (timestamps) {
+                pruneExpired(timestamps, window);
+                return timestamps.isEmpty();
+            }
+        });
     }
 
     private void pruneExpired(Deque<Instant> timestamps, Duration window) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../lib/api';
 import type { PageResponse } from '../types/auth';
@@ -52,6 +52,12 @@ export function OrdersPage() {
                   <div className="text-xs text-slate-500 mt-0.5">
                     {new Date(o.createdAt).toLocaleString('vi-VN')} • {o.itemCount} sản phẩm • {o.paymentMethod}
                   </div>
+                  {o.trackingCode && (
+                    <div className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-medium">
+                      <Truck className="h-3.5 w-3.5" />
+                      Mã vận đơn: <span className="font-mono font-semibold">{o.trackingCode}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800">

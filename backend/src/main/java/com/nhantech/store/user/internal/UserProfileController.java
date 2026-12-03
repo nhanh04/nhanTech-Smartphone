@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -45,7 +46,9 @@ class UserProfileController {
         @NotBlank(message = "Họ tên không được để trống")
         @Size(max = 150, message = "Họ tên tối đa 150 ký tự")
         String fullName,
+        @NotBlank(message = "Số điện thoại không được để trống")
         @Size(max = 30, message = "Số điện thoại tối đa 30 ký tự")
+        @Pattern(regexp = "^[0-9+()\\-\\s]{8,20}$", message = "Số điện thoại không hợp lệ")
         String phone
     ) {
     }
